@@ -26,10 +26,14 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Deploy ARM template to QA
+        env:
+          ADLS_KEY: ${{ secrets.ADLS_ACCOUNT_KEY }}
         run: |
           az deployment group create \
             --name "adf-qa-${{ github.run_number }}" \
             --resource-group "resource-group-stalin" \
             --template-file adf-stalin-dev-001/ARMTemplateForFactory.json \
-            --parameters @adf-stalin-dev-001/ARMTemplateParametersForFactory.json \ factoryName="adf-stalin-qa-001" \
+            --parameters @adf-stalin-dev-001/ARMTemplateParametersForFactory.json \
+            --parameters factoryName="adf-stalin-qa-001" \
+                         ls_dlslakehouse_001_accountKey="$ADLS_KEY" \
             --mode Incremental
