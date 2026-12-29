@@ -1,0 +1,339 @@
+{
+	"name": "pipeline_load_sdbx_full",
+	"properties": {
+		"activities": [
+			{
+				"name": "lookup_tables",
+				"type": "Lookup",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"source": {
+						"type": "AzureDatabricksDeltaLakeSource",
+						"query": "select * from mb_utilitarios_dev.dbo.v_framework_parameters_sql_full"
+					},
+					"dataset": {
+						"referenceName": "ds_adbk_stalin_001",
+						"type": "DatasetReference",
+						"parameters": {
+							"v_table_name": "v_framework_parameters_sql_full",
+							"v_database_name": "dbo."
+						}
+					},
+					"firstRowOnly": false
+				}
+			},
+			{
+				"name": "Filter_project",
+				"type": "Filter",
+				"dependsOn": [
+					{
+						"activity": "lookup_tables",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"items": {
+						"value": "@activity('lookup_tables').output.value",
+						"type": "Expression"
+					},
+					"condition": {
+						"value": "@contains(item().proyect_name,pipeline().parameters.pg_proyect_name)",
+						"type": "Expression"
+					}
+				}
+			},
+			{
+				"name": "Filter_process",
+				"type": "Filter",
+				"dependsOn": [
+					{
+						"activity": "Filter_project",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"items": {
+						"value": "@activity('lookup_tables').output.value",
+						"type": "Expression"
+					},
+					"condition": {
+						"value": "@contains(item().process_type,pipeline().parameters.pg_process_type)",
+						"type": "Expression"
+					}
+				}
+			},
+			{
+				"name": "ForEach_Table",
+				"type": "ForEach",
+				"dependsOn": [
+					{
+						"activity": "Filter_process",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"items": {
+						"value": "@activity('lookup_tables').output.value",
+						"type": "Expression"
+					},
+					"batchCount": 2,
+					"activities": [
+						{
+							"name": "Copy_table",
+							"type": "Copy",
+							"dependsOn": [],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"source": {
+									"type": "OracleSource",
+									"oracleReaderQuery": {
+										"value": "select * from @{item().table_name_full}",
+										"type": "Expression"
+									},
+									"partitionOption": "None",
+									"numberPrecision": 38,
+									"numberScale": 18,
+									"queryTimeout": "02:00:00"
+								},
+								"sink": {
+									"type": "ParquetSink",
+									"storeSettings": {
+										"type": "AzureBlobFSWriteSettings"
+									},
+									"formatSettings": {
+										"type": "ParquetWriteSettings"
+									}
+								},
+								"enableStaging": false,
+								"translator": {
+									"type": "TabularTranslator",
+									"typeConversion": true,
+									"typeConversionSettings": {
+										"allowDataTruncation": true,
+										"treatBooleanAsNumber": false
+									}
+								}
+							},
+							"inputs": [
+								{
+									"referenceName": "ds_oracle_stalin_db",
+									"type": "DatasetReference"
+								}
+							],
+							"outputs": [
+								{
+									"referenceName": "ds_parquet_sbx_oracle_output",
+									"type": "DatasetReference",
+									"parameters": {
+										"v_container_silver": {
+											"value": "@item().container_silver",
+											"type": "Expression"
+										},
+										"v_path_silver": {
+											"value": "@item().path_silver",
+											"type": "Expression"
+										},
+										"v_table_name_silver": {
+											"value": "@item().table_silver",
+											"type": "Expression"
+										},
+										"v_proyect_name": {
+											"value": "@pipeline().parameters.pg_proyect_name",
+											"type": "Expression"
+										},
+										"v_process_type": {
+											"value": "@pipeline().parameters.pg_process_type",
+											"type": "Expression"
+										}
+									}
+								}
+							]
+						},
+						{
+							"name": "notebook_bronze_silver",
+							"type": "DatabricksNotebook",
+							"dependsOn": [
+								{
+									"activity": "Copy_table",
+									"dependencyConditions": [
+										"Succeeded"
+									]
+								}
+							],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"notebookPath": "/Users/rolando.sanchez.ceulla@outlook.com/ingenieria_datos_mibanco/Disponibilizar_tablas/move_to_silver",
+								"baseParameters": {
+									"catalogo": {
+										"value": "@item().catalogo",
+										"type": "Expression"
+									},
+									"container_bronze": {
+										"value": "@item().container_bronze",
+										"type": "Expression"
+									},
+									"container_sink": {
+										"value": "@item().container_sink",
+										"type": "Expression"
+									},
+									"dac_columns": {
+										"value": "@item().dac_columns",
+										"type": "Expression"
+									},
+									"datalake_name": {
+										"value": "@item().datalake_name",
+										"type": "Expression"
+									},
+									"datalake_name_bronze": {
+										"value": "@item().datalake_name_bronze",
+										"type": "Expression"
+									},
+									"filter_columns": {
+										"value": "@item().filter_columns",
+										"type": "Expression"
+									},
+									"file_format": {
+										"value": "@item().file_format",
+										"type": "Expression"
+									},
+									"key_columns": {
+										"value": "@item().key_columns",
+										"type": "Expression"
+									},
+									"key_vault_key": {
+										"value": "@item().key_vault_key",
+										"type": "Expression"
+									},
+									"key_vault_scope": {
+										"value": "@item().key_vault_scope",
+										"type": "Expression"
+									},
+									"partition_columns": {
+										"value": "@item().partition_columns",
+										"type": "Expression"
+									},
+									"path_bronze": {
+										"value": "@item().path_bronze",
+										"type": "Expression"
+									},
+									"path_sink": {
+										"value": "@item().path_sink",
+										"type": "Expression"
+									},
+									"process_type": {
+										"value": "@item().process_type",
+										"type": "Expression"
+									},
+									"proyect_name": {
+										"value": "@item().proyect_name",
+										"type": "Expression"
+									},
+									"schema": {
+										"value": "@item().schema",
+										"type": "Expression"
+									},
+									"schema_data": {
+										"value": "@item().schema_data",
+										"type": "Expression"
+									},
+									"table_name": {
+										"value": "@item().table_name",
+										"type": "Expression"
+									},
+									"catalog_silver": {
+										"value": "@item().catalog_silver",
+										"type": "Expression"
+									},
+									"container_silver": {
+										"value": "@item().container_silver",
+										"type": "Expression"
+									},
+									"datalake_silver": {
+										"value": "@item().datalake_silver",
+										"type": "Expression"
+									},
+									"path_silver": {
+										"value": "@item().path_silver",
+										"type": "Expression"
+									},
+									"table_silver": {
+										"value": "@item().table_silver",
+										"type": "Expression"
+									},
+									"key_primary_columns": {
+										"value": "@item().key_primary_columns",
+										"type": "Expression"
+									},
+									"particion": {
+										"value": "@item().particion",
+										"type": "Expression"
+									},
+									"prioridad": {
+										"value": "@item().prioridad",
+										"type": "Expression"
+									},
+									"table_name_full": {
+										"value": "@item().table_name_full",
+										"type": "Expression"
+									},
+									"execution_time": {
+										"value": "@item().execution_time",
+										"type": "Expression"
+									}
+								}
+							},
+							"linkedServiceName": {
+								"referenceName": "ls_adbk_notebook_stalin_001",
+								"type": "LinkedServiceReference"
+							}
+						}
+					]
+				}
+			}
+		],
+		"parameters": {
+			"pg_proyect_name": {
+				"type": "string",
+				"defaultValue": "DISPONIBILIZAR_TABLA_FULL"
+			},
+			"pg_process_type": {
+				"type": "string",
+				"defaultValue": "FULL"
+			}
+		},
+		"annotations": [],
+		"lastPublishTime": "2026-12-29T00:05:59Z"
+	},
+	"type": "Microsoft.DataFactory/factories/pipelines"
+}

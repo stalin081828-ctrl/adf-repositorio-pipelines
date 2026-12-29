@@ -1,0 +1,9 @@
+{
+	"name": "ir-stalin-001",
+	"properties": {
+		"type": "SelfHosted",
+		"typeProperties": {
+			"selfContainedInteractiveAuthoringEnabled": false
+		}
+	}
+}

@@ -1,0 +1,48 @@
+{
+	"name": "ds_parquet_sbx_oracle_output",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "ls_dlslakehouse_001",
+			"type": "LinkedServiceReference"
+		},
+		"parameters": {
+			"v_container_silver": {
+				"type": "String"
+			},
+			"v_path_silver": {
+				"type": "String"
+			},
+			"v_table_name_silver": {
+				"type": "string"
+			},
+			"v_proyect_name": {
+				"type": "string"
+			},
+			"v_process_type": {
+				"type": "string"
+			}
+		},
+		"annotations": [],
+		"type": "Parquet",
+		"typeProperties": {
+			"location": {
+				"type": "AzureBlobFSLocation",
+				"fileName": {
+					"value": "@{dataset().v_table_name_silver}/@{dataset().v_process_type}/@{dataset().v_table_name_silver}",
+					"type": "Expression"
+				},
+				"folderPath": {
+					"value": "@dataset().v_path_silver",
+					"type": "Expression"
+				},
+				"fileSystem": {
+					"value": "@dataset().v_container_silver",
+					"type": "Expression"
+				}
+			},
+			"compressionCodec": "snappy"
+		},
+		"schema": []
+	},
+	"type": "Microsoft.DataFactory/factories/datasets"
+}

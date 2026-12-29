@@ -1,0 +1,24 @@
+{
+	"name": "ls_adbk_notebook_stalin_001",
+	"type": "Microsoft.DataFactory/factories/linkedservices",
+	"properties": {
+		"annotations": [],
+		"type": "AzureDatabricks",
+		"typeProperties": {
+			"domain": "https://adb-7405612418295848.8.azuredatabricks.net",
+			"accessToken": {
+				"type": "AzureKeyVaultSecret",
+				"store": {
+					"referenceName": "ls_akv_oracle",
+					"type": "LinkedServiceReference"
+				},
+				"secretName": "secret-access-token-adbk-adf"
+			},
+			"existingClusterId": "1223-211132-5evoe46a"
+		},
+		"connectVia": {
+			"referenceName": "Private-IntegrationRuntime",
+			"type": "IntegrationRuntimeReference"
+		}
+	}
+}

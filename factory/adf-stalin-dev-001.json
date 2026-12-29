@@ -1,0 +1,16 @@
+{
+	"name": "adf-stalin-dev-001",
+	"properties": {
+		"trustModeClaimForMi": {
+			"value": "Disabled",
+			"editable": true,
+			"isExplicitlySet": false
+		}
+	},
+	"location": "eastus",
+	"identity": {
+		"type": "SystemAssigned",
+		"principalId": "7935ece0-78f9-4bce-af72-c40bf778afdf",
+		"tenantId": "fae7b5b4-24d8-41c3-8b39-c45bfcf6e61c"
+	}
+}

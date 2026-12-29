@@ -1,0 +1,31 @@
+{
+	"name": "ds_adbk_stalin_001",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "ls_adbk_stalin_002",
+			"type": "LinkedServiceReference"
+		},
+		"parameters": {
+			"v_table_name": {
+				"type": "string"
+			},
+			"v_database_name": {
+				"type": "string"
+			}
+		},
+		"annotations": [],
+		"type": "AzureDatabricksDeltaLakeDataset",
+		"typeProperties": {
+			"database": {
+				"value": "@dataset().v_database_name",
+				"type": "Expression"
+			},
+			"table": {
+				"value": "@dataset().v_table_name",
+				"type": "Expression"
+			}
+		},
+		"schema": []
+	},
+	"type": "Microsoft.DataFactory/factories/datasets"
+}

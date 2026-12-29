@@ -1,0 +1,13 @@
+{
+	"name": "ds_oracle_stalin_db",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "ls_oracle_dwh_in",
+			"type": "LinkedServiceReference"
+		},
+		"annotations": [],
+		"type": "OracleTable",
+		"schema": []
+	},
+	"type": "Microsoft.DataFactory/factories/datasets"
+}

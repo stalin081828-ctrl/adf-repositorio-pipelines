@@ -1,0 +1,30 @@
+{
+	"name": "ls_oracle_dwh_in",
+	"type": "Microsoft.DataFactory/factories/linkedservices",
+	"properties": {
+		"annotations": [],
+		"type": "Oracle",
+		"version": "2.0",
+		"typeProperties": {
+			"server": "localhost:1521/ORCLPDB",
+			"authenticationType": "Basic",
+			"username": "STALIN_DB",
+			"password": {
+				"type": "AzureKeyVaultSecret",
+				"store": {
+					"referenceName": "ls_akv_oracle",
+					"type": "LinkedServiceReference"
+				},
+				"secretName": "secret-oracle-stalin-db"
+			},
+			"encryptionClient": "accepted",
+			"encryptionTypesClient": "(AES128, AES192, AES256, 3DES112, 3DES168)",
+			"cryptoChecksumClient": "accepted",
+			"cryptoChecksumTypesClient": "(SHA1, SHA256, SHA384, SHA512)"
+		},
+		"connectVia": {
+			"referenceName": "ir-stalin-001",
+			"type": "IntegrationRuntimeReference"
+		}
+	}
+}
