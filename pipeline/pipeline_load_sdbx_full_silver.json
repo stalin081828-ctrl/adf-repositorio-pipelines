@@ -1,5 +1,5 @@
 {
-	"name": "pipeline_load_sdbx_full",
+	"name": "pipeline_load_sdbx_full_silver",
 	"properties": {
 		"activities": [
 			{
