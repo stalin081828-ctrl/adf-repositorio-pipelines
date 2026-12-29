@@ -31,5 +31,5 @@ jobs:
             --name "adf-qa-${{ github.run_number }}" \
             --resource-group "resource-group-stalin" \
             --template-file adf-stalin-dev-001/ARMTemplateForFactory.json \
-            --parameters @adf-stalin-dev-001/ARMTemplateParametersForFactory.json \ FactoryName="adf-stalin-qa-001" \
+            --parameters @adf-stalin-dev-001/ARMTemplateParametersForFactory.json \ factoryName="adf-stalin-qa-001" \
             --mode Incremental
