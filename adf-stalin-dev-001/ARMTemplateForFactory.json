@@ -1,0 +1,657 @@
+{
+	"$schema": "http://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"factoryName": {
+			"type": "string",
+			"metadata": "Nombre de instancia de Data Factory",
+			"defaultValue": "adf-stalin-dev-001"
+		},
+		"ls_dlslakehouse_001_accountKey": {
+			"type": "secureString",
+			"metadata": "Cadena protegida para \"accountKey\"de \"ls_dlslakehouse_001\""
+		},
+		"ls_adbk_notebook_stalin_001_properties_typeProperties_existingClusterId": {
+			"type": "string",
+			"defaultValue": "1223-211132-5evoe46a"
+		},
+		"ls_akv_oracle_properties_typeProperties_baseUrl": {
+			"type": "string",
+			"defaultValue": "https://keyvault-stalin.vault.azure.net/"
+		},
+		"ls_dlslakehouse_001_properties_typeProperties_url": {
+			"type": "string",
+			"defaultValue": "https://adlsdatalakedev001.dfs.core.windows.net/"
+		},
+		"ls_oracle_dwh_in_properties_typeProperties_server": {
+			"type": "string",
+			"defaultValue": "localhost:1521/ORCLPDB"
+		},
+		"ls_oracle_dwh_in_properties_typeProperties_username": {
+			"type": "string",
+			"defaultValue": "STALIN_DB"
+		}
+	},
+	"variables": {
+		"factoryId": "[concat('Microsoft.DataFactory/factories/', parameters('factoryName'))]"
+	},
+	"resources": [
+		{
+			"name": "[concat(parameters('factoryName'), '/pipeline_load_sdbx_full_silver')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"activities": [
+					{
+						"name": "lookup_tables",
+						"type": "Lookup",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"source": {
+								"type": "AzureDatabricksDeltaLakeSource",
+								"query": "select * from mb_utilitarios_dev.dbo.v_framework_parameters_sql_full"
+							},
+							"dataset": {
+								"referenceName": "ds_adbk_stalin_001",
+								"type": "DatasetReference",
+								"parameters": {
+									"v_table_name": "v_framework_parameters_sql_full",
+									"v_database_name": "dbo."
+								}
+							},
+							"firstRowOnly": false
+						}
+					},
+					{
+						"name": "Filter_project",
+						"type": "Filter",
+						"dependsOn": [
+							{
+								"activity": "lookup_tables",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"items": {
+								"value": "@activity('lookup_tables').output.value",
+								"type": "Expression"
+							},
+							"condition": {
+								"value": "@contains(item().proyect_name,pipeline().parameters.pg_proyect_name)",
+								"type": "Expression"
+							}
+						}
+					},
+					{
+						"name": "Filter_process",
+						"type": "Filter",
+						"dependsOn": [
+							{
+								"activity": "Filter_project",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"items": {
+								"value": "@activity('lookup_tables').output.value",
+								"type": "Expression"
+							},
+							"condition": {
+								"value": "@contains(item().process_type,pipeline().parameters.pg_process_type)",
+								"type": "Expression"
+							}
+						}
+					},
+					{
+						"name": "ForEach_Table",
+						"type": "ForEach",
+						"dependsOn": [
+							{
+								"activity": "Filter_process",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"items": {
+								"value": "@activity('lookup_tables').output.value",
+								"type": "Expression"
+							},
+							"batchCount": 2,
+							"activities": [
+								{
+									"name": "Copy_table",
+									"type": "Copy",
+									"dependsOn": [],
+									"policy": {
+										"timeout": "0.12:00:00",
+										"retry": 0,
+										"retryIntervalInSeconds": 30,
+										"secureOutput": false,
+										"secureInput": false
+									},
+									"userProperties": [],
+									"typeProperties": {
+										"source": {
+											"type": "OracleSource",
+											"oracleReaderQuery": {
+												"value": "select * from @{item().table_name_full}",
+												"type": "Expression"
+											},
+											"partitionOption": "None",
+											"numberPrecision": 38,
+											"numberScale": 18,
+											"queryTimeout": "02:00:00"
+										},
+										"sink": {
+											"type": "ParquetSink",
+											"storeSettings": {
+												"type": "AzureBlobFSWriteSettings"
+											},
+											"formatSettings": {
+												"type": "ParquetWriteSettings"
+											}
+										},
+										"enableStaging": false,
+										"translator": {
+											"type": "TabularTranslator",
+											"typeConversion": true,
+											"typeConversionSettings": {
+												"allowDataTruncation": true,
+												"treatBooleanAsNumber": false
+											}
+										}
+									},
+									"inputs": [
+										{
+											"referenceName": "ds_oracle_stalin_db",
+											"type": "DatasetReference",
+											"parameters": {}
+										}
+									],
+									"outputs": [
+										{
+											"referenceName": "ds_parquet_sbx_oracle_output",
+											"type": "DatasetReference",
+											"parameters": {
+												"v_container_silver": {
+													"value": "@item().container_silver",
+													"type": "Expression"
+												},
+												"v_path_silver": {
+													"value": "@item().path_silver",
+													"type": "Expression"
+												},
+												"v_table_name_silver": {
+													"value": "@item().table_silver",
+													"type": "Expression"
+												},
+												"v_proyect_name": {
+													"value": "@pipeline().parameters.pg_proyect_name",
+													"type": "Expression"
+												},
+												"v_process_type": {
+													"value": "@pipeline().parameters.pg_process_type",
+													"type": "Expression"
+												}
+											}
+										}
+									]
+								},
+								{
+									"name": "notebook_bronze_silver",
+									"type": "DatabricksNotebook",
+									"dependsOn": [
+										{
+											"activity": "Copy_table",
+											"dependencyConditions": [
+												"Succeeded"
+											]
+										}
+									],
+									"policy": {
+										"timeout": "0.12:00:00",
+										"retry": 0,
+										"retryIntervalInSeconds": 30,
+										"secureOutput": false,
+										"secureInput": false
+									},
+									"userProperties": [],
+									"typeProperties": {
+										"notebookPath": "/Users/rolando.sanchez.ceulla@outlook.com/ingenieria_datos_mibanco/Disponibilizar_tablas/move_to_silver",
+										"baseParameters": {
+											"catalogo": {
+												"value": "@item().catalogo",
+												"type": "Expression"
+											},
+											"container_bronze": {
+												"value": "@item().container_bronze",
+												"type": "Expression"
+											},
+											"container_sink": {
+												"value": "@item().container_sink",
+												"type": "Expression"
+											},
+											"dac_columns": {
+												"value": "@item().dac_columns",
+												"type": "Expression"
+											},
+											"datalake_name": {
+												"value": "@item().datalake_name",
+												"type": "Expression"
+											},
+											"datalake_name_bronze": {
+												"value": "@item().datalake_name_bronze",
+												"type": "Expression"
+											},
+											"filter_columns": {
+												"value": "@item().filter_columns",
+												"type": "Expression"
+											},
+											"file_format": {
+												"value": "@item().file_format",
+												"type": "Expression"
+											},
+											"key_columns": {
+												"value": "@item().key_columns",
+												"type": "Expression"
+											},
+											"key_vault_key": {
+												"value": "@item().key_vault_key",
+												"type": "Expression"
+											},
+											"key_vault_scope": {
+												"value": "@item().key_vault_scope",
+												"type": "Expression"
+											},
+											"partition_columns": {
+												"value": "@item().partition_columns",
+												"type": "Expression"
+											},
+											"path_bronze": {
+												"value": "@item().path_bronze",
+												"type": "Expression"
+											},
+											"path_sink": {
+												"value": "@item().path_sink",
+												"type": "Expression"
+											},
+											"process_type": {
+												"value": "@item().process_type",
+												"type": "Expression"
+											},
+											"proyect_name": {
+												"value": "@item().proyect_name",
+												"type": "Expression"
+											},
+											"schema": {
+												"value": "@item().schema",
+												"type": "Expression"
+											},
+											"schema_data": {
+												"value": "@item().schema_data",
+												"type": "Expression"
+											},
+											"table_name": {
+												"value": "@item().table_name",
+												"type": "Expression"
+											},
+											"catalog_silver": {
+												"value": "@item().catalog_silver",
+												"type": "Expression"
+											},
+											"container_silver": {
+												"value": "@item().container_silver",
+												"type": "Expression"
+											},
+											"datalake_silver": {
+												"value": "@item().datalake_silver",
+												"type": "Expression"
+											},
+											"path_silver": {
+												"value": "@item().path_silver",
+												"type": "Expression"
+											},
+											"table_silver": {
+												"value": "@item().table_silver",
+												"type": "Expression"
+											},
+											"key_primary_columns": {
+												"value": "@item().key_primary_columns",
+												"type": "Expression"
+											},
+											"particion": {
+												"value": "@item().particion",
+												"type": "Expression"
+											},
+											"prioridad": {
+												"value": "@item().prioridad",
+												"type": "Expression"
+											},
+											"table_name_full": {
+												"value": "@item().table_name_full",
+												"type": "Expression"
+											},
+											"execution_time": {
+												"value": "@item().execution_time",
+												"type": "Expression"
+											}
+										}
+									},
+									"linkedServiceName": {
+										"referenceName": "ls_adbk_notebook_stalin_001",
+										"type": "LinkedServiceReference"
+									}
+								}
+							]
+						}
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"parameters": {
+					"pg_proyect_name": {
+						"type": "string",
+						"defaultValue": "DISPONIBILIZAR_TABLA_FULL"
+					},
+					"pg_process_type": {
+						"type": "string",
+						"defaultValue": "FULL"
+					}
+				},
+				"annotations": [],
+				"lastPublishTime": "2026-12-29T00:05:59Z"
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/datasets/ds_adbk_stalin_001')]",
+				"[concat(variables('factoryId'), '/datasets/ds_oracle_stalin_db')]",
+				"[concat(variables('factoryId'), '/datasets/ds_parquet_sbx_oracle_output')]",
+				"[concat(variables('factoryId'), '/linkedServices/ls_adbk_notebook_stalin_001')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_adbk_stalin_001')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "ls_adbk_stalin_002",
+					"type": "LinkedServiceReference"
+				},
+				"parameters": {
+					"v_table_name": {
+						"type": "string"
+					},
+					"v_database_name": {
+						"type": "string"
+					}
+				},
+				"annotations": [],
+				"type": "AzureDatabricksDeltaLakeDataset",
+				"typeProperties": {
+					"database": {
+						"value": "@dataset().v_database_name",
+						"type": "Expression"
+					},
+					"table": {
+						"value": "@dataset().v_table_name",
+						"type": "Expression"
+					}
+				},
+				"schema": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_adbk_stalin_002')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_oracle_stalin_db')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "ls_oracle_dwh_in",
+					"type": "LinkedServiceReference"
+				},
+				"annotations": [],
+				"type": "OracleTable",
+				"schema": [],
+				"typeProperties": {}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_oracle_dwh_in')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_parquet_sbx_oracle_output')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "ls_dlslakehouse_001",
+					"type": "LinkedServiceReference"
+				},
+				"parameters": {
+					"v_container_silver": {
+						"type": "String"
+					},
+					"v_path_silver": {
+						"type": "String"
+					},
+					"v_table_name_silver": {
+						"type": "string"
+					},
+					"v_proyect_name": {
+						"type": "string"
+					},
+					"v_process_type": {
+						"type": "string"
+					}
+				},
+				"annotations": [],
+				"type": "Parquet",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileName": {
+							"value": "@{dataset().v_table_name_silver}/@{dataset().v_process_type}/@{dataset().v_table_name_silver}",
+							"type": "Expression"
+						},
+						"folderPath": {
+							"value": "@dataset().v_path_silver",
+							"type": "Expression"
+						},
+						"fileSystem": {
+							"value": "@dataset().v_container_silver",
+							"type": "Expression"
+						}
+					},
+					"compressionCodec": "snappy"
+				},
+				"schema": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_dlslakehouse_001')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ls_adbk_notebook_stalin_001')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"type": "AzureDatabricks",
+				"typeProperties": {
+					"domain": "https://adb-7405612418295848.8.azuredatabricks.net",
+					"accessToken": {
+						"type": "AzureKeyVaultSecret",
+						"store": {
+							"referenceName": "ls_akv_oracle",
+							"type": "LinkedServiceReference"
+						},
+						"secretName": "secret-access-token-adbk-adf"
+					},
+					"existingClusterId": "[parameters('ls_adbk_notebook_stalin_001_properties_typeProperties_existingClusterId')]"
+				},
+				"connectVia": {
+					"referenceName": "Private-IntegrationRuntime",
+					"type": "IntegrationRuntimeReference"
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/integrationRuntimes/Private-IntegrationRuntime')]",
+				"[concat(variables('factoryId'), '/linkedServices/ls_akv_oracle')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ls_adbk_stalin_002')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"type": "AzureDatabricksDeltaLake",
+				"typeProperties": {
+					"domain": "https://adb-7405612418295848.8.azuredatabricks.net",
+					"clusterId": "1223-211132-5evoe46a",
+					"accessToken": {
+						"type": "AzureKeyVaultSecret",
+						"store": {
+							"referenceName": "ls_akv_oracle",
+							"type": "LinkedServiceReference"
+						},
+						"secretName": "secret-access-token-adbk-adf"
+					}
+				},
+				"connectVia": {
+					"referenceName": "Private-IntegrationRuntime",
+					"type": "IntegrationRuntimeReference"
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/integrationRuntimes/Private-IntegrationRuntime')]",
+				"[concat(variables('factoryId'), '/linkedServices/ls_akv_oracle')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ls_akv_oracle')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"type": "AzureKeyVault",
+				"typeProperties": {
+					"baseUrl": "[parameters('ls_akv_oracle_properties_typeProperties_baseUrl')]"
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ls_dlslakehouse_001')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"type": "AzureBlobFS",
+				"typeProperties": {
+					"url": "[parameters('ls_dlslakehouse_001_properties_typeProperties_url')]",
+					"accountKey": {
+						"type": "SecureString",
+						"value": "[parameters('ls_dlslakehouse_001_accountKey')]"
+					}
+				},
+				"connectVia": {
+					"referenceName": "Private-IntegrationRuntime",
+					"type": "IntegrationRuntimeReference"
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/integrationRuntimes/Private-IntegrationRuntime')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ls_oracle_dwh_in')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"type": "Oracle",
+				"version": "2.0",
+				"typeProperties": {
+					"server": "[parameters('ls_oracle_dwh_in_properties_typeProperties_server')]",
+					"authenticationType": "Basic",
+					"username": "[parameters('ls_oracle_dwh_in_properties_typeProperties_username')]",
+					"password": {
+						"type": "AzureKeyVaultSecret",
+						"store": {
+							"referenceName": "ls_akv_oracle",
+							"type": "LinkedServiceReference"
+						},
+						"secretName": "secret-oracle-stalin-db"
+					},
+					"encryptionClient": "accepted",
+					"encryptionTypesClient": "(AES128, AES192, AES256, 3DES112, 3DES168)",
+					"cryptoChecksumClient": "accepted",
+					"cryptoChecksumTypesClient": "(SHA1, SHA256, SHA384, SHA512)"
+				},
+				"connectVia": {
+					"referenceName": "ir-stalin-001",
+					"type": "IntegrationRuntimeReference"
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/integrationRuntimes/ir-stalin-001')]",
+				"[concat(variables('factoryId'), '/linkedServices/ls_akv_oracle')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/Private-IntegrationRuntime')]",
+			"type": "Microsoft.DataFactory/factories/integrationRuntimes",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"type": "Managed",
+				"typeProperties": {
+					"computeProperties": {
+						"location": "AutoResolve",
+						"dataFlowProperties": {
+							"computeType": "General",
+							"coreCount": 8,
+							"timeToLive": 10,
+							"cleanup": false,
+							"customProperties": []
+						}
+					}
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ir-stalin-001')]",
+			"type": "Microsoft.DataFactory/factories/integrationRuntimes",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"type": "SelfHosted",
+				"typeProperties": {
+					"selfContainedInteractiveAuthoringEnabled": false
+				}
+			},
+			"dependsOn": []
+		}
+	]
+}

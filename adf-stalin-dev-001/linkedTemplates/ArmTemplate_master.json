@@ -1,0 +1,84 @@
+{
+	"$schema": "http://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"factoryName": {
+			"type": "string",
+			"metadata": "Nombre de instancia de Data Factory",
+			"defaultValue": "adf-stalin-dev-001"
+		},
+		"ls_dlslakehouse_001_accountKey": {
+			"type": "secureString",
+			"metadata": "Cadena protegida para \"accountKey\"de \"ls_dlslakehouse_001\""
+		},
+		"ls_adbk_notebook_stalin_001_properties_typeProperties_existingClusterId": {
+			"type": "string",
+			"defaultValue": "1223-211132-5evoe46a"
+		},
+		"ls_akv_oracle_properties_typeProperties_baseUrl": {
+			"type": "string",
+			"defaultValue": "https://keyvault-stalin.vault.azure.net/"
+		},
+		"ls_dlslakehouse_001_properties_typeProperties_url": {
+			"type": "string",
+			"defaultValue": "https://adlsdatalakedev001.dfs.core.windows.net/"
+		},
+		"ls_oracle_dwh_in_properties_typeProperties_server": {
+			"type": "string",
+			"defaultValue": "localhost:1521/ORCLPDB"
+		},
+		"ls_oracle_dwh_in_properties_typeProperties_username": {
+			"type": "string",
+			"defaultValue": "STALIN_DB"
+		},
+		"containerUri": {
+			"type": "string",
+			"metadata": "URI de la cuenta de almacenamiento que contiene las plantillas de ARM vinculadas."
+		},
+		"containerSasToken": {
+			"type": "string",
+			"metadata": "Token de SAS para la cuenta de almacenamiento que contiene las plantillas de ARM vinculadas"
+		}
+	},
+	"variables": {
+		"factoryId": "[concat('Microsoft.DataFactory/factories/', parameters('factoryName'))]"
+	},
+	"resources": [
+		{
+			"name": "adf-stalin-dev-001_ArmTemplate_0",
+			"type": "Microsoft.Resources/deployments",
+			"apiVersion": "2024-03-01",
+			"properties": {
+				"mode": "incremental",
+				"templateLink": {
+					"uri": "[concat(parameters('containerUri'), '/ArmTemplate_0.json', parameters('containerSasToken'))]",
+					"contentVersion": "1.0.0.0"
+				},
+				"parameters": {
+					"factoryName": {
+						"value": "[parameters('factoryName')]"
+					},
+					"ls_dlslakehouse_001_accountKey": {
+						"value": "[parameters('ls_dlslakehouse_001_accountKey')]"
+					},
+					"ls_akv_oracle_properties_typeProperties_baseUrl": {
+						"value": "[parameters('ls_akv_oracle_properties_typeProperties_baseUrl')]"
+					},
+					"ls_adbk_notebook_stalin_001_properties_typeProperties_existingClusterId": {
+						"value": "[parameters('ls_adbk_notebook_stalin_001_properties_typeProperties_existingClusterId')]"
+					},
+					"ls_dlslakehouse_001_properties_typeProperties_url": {
+						"value": "[parameters('ls_dlslakehouse_001_properties_typeProperties_url')]"
+					},
+					"ls_oracle_dwh_in_properties_typeProperties_server": {
+						"value": "[parameters('ls_oracle_dwh_in_properties_typeProperties_server')]"
+					},
+					"ls_oracle_dwh_in_properties_typeProperties_username": {
+						"value": "[parameters('ls_oracle_dwh_in_properties_typeProperties_username')]"
+					}
+				}
+			},
+			"dependsOn": []
+		}
+	]
+}

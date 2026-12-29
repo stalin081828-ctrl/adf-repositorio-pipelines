@@ -1,0 +1,27 @@
+{
+	"$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"factoryName": {
+			"value": "adf-stalin-dev-001"
+		},
+		"ls_dlslakehouse_001_accountKey": {
+			"value": ""
+		},
+		"ls_adbk_notebook_stalin_001_properties_typeProperties_existingClusterId": {
+			"value": "1223-211132-5evoe46a"
+		},
+		"ls_akv_oracle_properties_typeProperties_baseUrl": {
+			"value": "https://keyvault-stalin.vault.azure.net/"
+		},
+		"ls_dlslakehouse_001_properties_typeProperties_url": {
+			"value": "https://adlsdatalakedev001.dfs.core.windows.net/"
+		},
+		"ls_oracle_dwh_in_properties_typeProperties_server": {
+			"value": "localhost:1521/ORCLPDB"
+		},
+		"ls_oracle_dwh_in_properties_typeProperties_username": {
+			"value": "STALIN_DB"
+		}
+	}
+}
