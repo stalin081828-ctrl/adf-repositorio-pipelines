@@ -1,0 +1,36 @@
+name: Deploy ADF to QA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: qa
+
+    steps:
+      - name: Checkout ARM templates
+        uses: actions/checkout@v4
+        with:
+          ref: adf_publish
+
+      - name: Azure Login with OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy ARM template to QA
+        run: |
+          az deployment group create \
+            --name "adf-qa-${{ github.run_number }}" \
+            --resource-group "resource-group-stalin" \
+            --template-file ARMTemplateForFactory.json \
+            --parameters @ARMTemplateParametersForFactory.json \
+              factoryName="adf-stalin-qa-001" \
+            --mode Incremental
